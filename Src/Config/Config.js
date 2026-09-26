@@ -3,6 +3,8 @@
 // ============================================================
 
 import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
 
 // ── Env helpers ──────────────────────────────────────────────────────────────
 const bool = (key, fallback) =>
@@ -20,13 +22,30 @@ const str = (key, fallback) =>
 const testMode    = bool('TEST_MODE',    false);
 const openBrowser = bool('OPEN_BROWSER', true);
 const fullCount   = int('RESULT_COUNT',  30);
+const onlyNoWebsite = bool('ONLY_NO_WEBSITE', false);
+
+// ── Auto-Numbering Logic ──────────────────────────────────────────────────────
+const rawQueryStr = str('SEARCH_QUERY', 'Restaurant');
+const searchQueries = rawQueryStr.split(',').map(q => q.trim()).filter(Boolean);
+const baseName = searchQueries.length > 1 
+  ? 'multi_query_run' 
+  : searchQueries[0].replace(/[^a-z0-9]/gi, '_').toLowerCase();
+
+const outputDir = 'Output';
+let counter = 1;
+let currentCsvName = `${baseName}_${counter}.csv`;
+
+while (fs.existsSync(path.join(outputDir, currentCsvName))) {
+  counter++;
+  currentCsvName = `${baseName}_${counter}.csv`;
+}
 
 // ── Config object ─────────────────────────────────────────────────────────────
 const Config = {
 
   // Search
-  searchQuery: str('SEARCH_QUERY', 'Restaurant'),
-  searchArea:  str('SEARCH_AREA',  'Paris'),
+  searchQueries: searchQueries,
+  searchAreas: str('SEARCH_AREA',  'Paris').split(',').map(a => a.trim()).filter(Boolean),
 
   // When TEST_MODE=true only 3 results are scraped
   targetCount: testMode ? 3 : fullCount,
@@ -34,10 +53,11 @@ const Config = {
   // Flags
   testMode,
   openBrowser,
+  onlyNoWebsite,
 
   // Output
-  outputDir:  'Output',
-  outputFile: 'Leadlist.csv',
+  outputDir:  outputDir,
+  outputFile: currentCsvName,
 
   // Browser
   browser: {
@@ -54,10 +74,10 @@ const Config = {
   delays: {
     betweenKeystrokes: { min: 80,   max: 200  },
     afterSearch:       { min: 2000, max: 4000 },
-    betweenScrolls:    { min: 800,  max: 2500 },
-    afterResultClick:  { min: 1500, max: 3500 },
+    betweenScrolls:    { min: 2000, max: 4000 },
+    afterResultClick:  { min: 1500, max: 3000 },
     betweenLeads:      { min: 500,  max: 1500 },
-    pageLoad:          { min: 2000, max: 5000 },
+    pageLoad:          { min: 2000, max: 3500 },
   },
 };
 

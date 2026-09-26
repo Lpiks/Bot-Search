@@ -5,15 +5,22 @@
   "type": "module",
   "main": "Src/Main.js",
   "scripts": {
-    "dev":   "node Src/Main.js",
-    "start": "node Src/Main.js"
+    "dev": "node Src/Main.js",
+    "start": "node Src/Main.js",
+    "start:server": "node Server/server.js",
+    "start:dashboard": "cd Dashboard && npm run dev",
+    "start:all": "concurrently \"npm run start:server\" \"npm run start:dashboard\""
   },
   "dependencies": {
     "cheerio": "^1.0.0",
+    "concurrently": "^10.0.3",
+    "cors": "^2.8.6",
     "csv-writer": "^1.6.0",
     "dotenv": "^16.4.5",
+    "express": "^5.2.1",
     "playwright": "^1.41.0",
     "playwright-extra": "^4.3.6",
-    "puppeteer-extra-plugin-stealth": "^2.11.2"
+    "puppeteer-extra-plugin-stealth": "^2.11.2",
+    "user-agents": "^2.1.116"
   }
 }

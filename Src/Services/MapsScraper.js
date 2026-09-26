@@ -18,8 +18,10 @@ const SEL = {
   // Detail panel
   name:        'h1.DUwDvf, h1[class*="fontHeadlineLarge"]',
   score:       'div.F7nice span[aria-hidden="true"]',
+  reviews:     'div.F7nice span[aria-label*="reviews"], div.F7nice span[aria-label*="avis"]',
   phone:       '[data-item-id^="phone"] .Io6YTe, button[data-tooltip="Copy phone number"] .Io6YTe',
   website:     'a[data-tooltip="Open website"], a[data-item-id^="authority"]',
+  closed:      '.m6QErb.W4E79c [style*="color: rgb(217, 48, 37)"], .m6QErb.W4E79c [style*="color: #d93025"]', // Red text usually means closed
 };
 
 
@@ -110,12 +112,32 @@ async function extractFromPanel(page) {
       .then((t) => clean(t))
       .catch(() => '');
 
+  // Extract social links directly from the Maps panel (if present)
+  const socialLinks = await page.$$eval('a[href]', (anchors) => {
+    const found = { Instagramlink: '', Facebooklink: '', Linkedinlink: '', TikToklink: '' };
+    anchors.forEach(a => {
+      const href = a.href.toLowerCase();
+      if (!found.Instagramlink && href.includes('instagram.com')) found.Instagramlink = a.href;
+      if (!found.Facebooklink  && href.includes('facebook.com'))  found.Facebooklink  = a.href;
+      if (!found.Linkedinlink  && href.includes('linkedin.com'))  found.Linkedinlink  = a.href;
+      if (!found.TikToklink    && href.includes('tiktok.com'))    found.TikToklink    = a.href;
+    });
+    return found;
+  });
+
+  // Check for "Closed" text
+  const closedText = await page.$$eval(SEL.closed, (els) => els.map(el => el.innerText).join(' '));
+  const isClosed = /fermé définitivement|permanently closed/i.test(closedText);
+
   return {
     Businessname:    await get(SEL.name),
     Googlemapsscore: await get(SEL.score),
+    ReviewCount:     await get(SEL.reviews),
     Phonenumber:     await get(SEL.phone),
     Website: await page.locator(SEL.website).first()
       .getAttribute('href', { timeout: 5000 }).catch(() => '') ?? '',
+    IsClosed: isClosed,
+    ...socialLinks
   };
 }
 
@@ -126,11 +148,13 @@ async function extractFromPanel(page) {
  * scrolls to load enough results, then extracts lead data from each card.
  *
  * @param {import('playwright').Page} page
+ * @param {string} area
+ * @param {string} query
  * @returns {Promise<Array>} Array of raw lead objects
  */
-export async function scrapeMaps(page) {
-  const { searchQuery, searchArea, targetCount } = Config;
-  const searchTerm = `${searchQuery} ${searchArea}`;
+export async function scrapeMaps(page, area, query) {
+  const { targetCount } = Config;
+  const searchTerm = `${query} ${area}`;
 
   console.log(`🗺️  Opening Google Maps…`);
   await page.goto('https://www.google.com/maps', {
@@ -186,6 +210,13 @@ export async function scrapeMaps(page) {
 
   // ── Type the search query letter by letter ───────────────────────────────────
   console.log(`⌨️  Typing: "${searchTerm}"`);
+
+  // Clear the search box first (essential for multi-area loops)
+  await page.click(SEL.searchBox);
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Backspace');
+  await sleep(300);
+
   await humanType(page, SEL.searchBox, searchTerm);
 
   // Small pause then press Enter — mimics real user behaviour
@@ -223,9 +254,14 @@ export async function scrapeMaps(page) {
     try {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       const lead = await extractFromPanel(page);
-      leads.push(lead);
+      
+      if (lead.IsClosed) {
+        console.warn(`   🛑 Skipping "${lead.Businessname}" (Permanently Closed)`);
+        continue;
+      }
 
-      console.log(`   ✔ ${lead.Businessname || '(no name)'} | ☎ ${lead.Phonenumber || '—'} | ⭐ ${lead.Googlemapsscore || '—'}`);
+      leads.push(lead);
+      console.log(`   ✔ ${lead.Businessname || '(no name)'} | ☎ ${lead.Phonenumber || '—'} | ⭐ ${lead.Googlemapsscore || '—'} (${lead.ReviewCount || '0'} revs)`);
     } catch (err) {
       console.warn(`   ⚠️  Skipping card ${i + 1}: ${err.message}`);
     }

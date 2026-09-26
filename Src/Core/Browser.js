@@ -5,6 +5,7 @@
 import { chromium } from 'playwright-extra';
 import StealthPlugin from 'puppeteer-extra-plugin-stealth';
 import Config        from '../Config/Config.js';
+import UserAgent     from 'user-agents';
 
 chromium.use(StealthPlugin());
 
@@ -15,7 +16,15 @@ chromium.use(StealthPlugin());
  * @returns {Promise<{ browser, context, page }>}
  */
 export async function launchBrowser() {
-  const { headless, viewport, userAgent, locale, timezoneId } = Config.browser;
+  const { headless, viewport, locale, timezoneId } = Config.browser;
+
+  // Generate a random modern Chrome Desktop User Agent
+  const userAgentGenerator = new UserAgent({ deviceCategory: 'desktop', platform: 'Win32' });
+  let userAgent = userAgentGenerator.toString();
+  // Ensure it's a Chrome UA (user-agents package sometimes mixes in Firefox on Win32, so force test)
+  if (!userAgent.includes('Chrome')) {
+    userAgent = new UserAgent(/Chrome/, { deviceCategory: 'desktop' }).toString();
+  }
 
   const browser = await chromium.launch({ headless });
 

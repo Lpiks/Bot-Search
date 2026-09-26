@@ -23,14 +23,20 @@ export async function writeCsv(leads) {
   const writer = createObjectCsvWriter({
     path: outputPath,
     header: [
+      { id: 'Wilaya',          title: 'Wilaya'          },
       { id: 'Businessname',    title: 'Businessname'    },
       { id: 'Phonenumber',     title: 'Phonenumber'     },
       { id: 'Website',         title: 'Website'         },
       { id: 'Googlemapsscore', title: 'Googlemapsscore' },
+      { id: 'ReviewCount',     title: 'ReviewCount'     },
       { id: 'Emailaddress',    title: 'Emailaddress'    },
       { id: 'Instagramlink',   title: 'Instagramlink'   },
       { id: 'Facebooklink',    title: 'Facebooklink'    },
       { id: 'Linkedinlink',    title: 'Linkedinlink'    },
+      { id: 'WhatsAppLink',    title: 'WhatsAppLink'    },
+      { id: 'TikToklink',      title: 'TikToklink'      },
+      { id: 'OwnerName',       title: 'OwnerName'       },
+      { id: 'OwnerLinkedIn',   title: 'OwnerLinkedIn'   },
     ],
   });
 
